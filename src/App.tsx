@@ -20,7 +20,7 @@ type GithubState = 'loading' | 'live' | 'fallback'
 type LiveDeployment = { url: string; mode: 'embed' | 'external' | 'unavailable'; note: string }
 const deployments: Partial<Record<Project['id'], LiveDeployment>> = {
   autoJobApply: { url:'https://autojobapply-production-69da9ff5.up.railway.app', mode:'unavailable', note:'The Railway URL listed in the repository returned HTTP 404 when checked. The live server needs to be restored or replaced.' },
-  'DSA-practice-visual': { url:'https://dsa-practice-visual.vercel.app', mode:'external', note:'The deployed app is online, but its current security policy blocks iframe embedding. Open it directly while the deployment owner reviews a restricted portfolio allowlist.' },
+  'DSA-practice-visual': { url:'https://dsa-practice-visual.vercel.app', mode:'embed', note:'The live deployed algorithm visualizer runs inside this card. No separate page is opened when you select a project.' },
   'loan-app': { url:'https://loan-app-chi-seven.vercel.app', mode:'embed', note:'Live deployed application. It may require sign-in; open the original app to access your account.' },
   LandingPage: { url:'https://landing-page-five-mu-47.vercel.app', mode:'embed', note:'Live deployed website. For external contact or navigation, open the original site.' },
 }
@@ -71,7 +71,7 @@ function LiveProjectPreview({ project, onClose }: { project: Project; onClose:()
   return <div className="live-project">
     <div className="live-preview-header">
       <div><span className="panel-overline">LIVE DEPLOYMENT</span><h4>{project.title}</h4></div>
-      <div className="live-header-actions">{deployment && deployment.mode!=='unavailable' && <a className="button secondary live-open" href={deployment.url} target="_blank" rel="noreferrer">Open original <Arrow diagonal/></a>}<button type="button" className="live-close" aria-label={"Close live preview for "+project.title} onClick={onClose}>×</button></div>
+      <div className="live-header-actions">{deployment && deployment.mode!=='unavailable' && <a className="button secondary live-open" href={deployment.url} target="_blank" rel="noreferrer">Open original in new tab <Arrow diagonal/></a>}<button type="button" className="live-close" aria-label={"Close live preview for "+project.title} onClick={onClose}>×</button></div>
     </div>
     {deployment?.mode==='embed' ? <>
       <div className="live-browser-bar"><span className="browser-lights" aria-hidden="true"><i/><i/><i/></span><span>{new URL(deployment.url).hostname}</span><span className="live-label">LIVE</span></div>
@@ -79,13 +79,13 @@ function LiveProjectPreview({ project, onClose }: { project: Project; onClose:()
         {!frameLoaded&&<div className="live-loading" role="status">Opening live deployment…</div>}
         <iframe title={project.title+' live deployed application'} src={deployment.url} loading="eager" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'" onLoad={()=>setFrameLoaded(true)}/>
       </div>
-      <p className="live-note">{deployment.note} If the host prevents the preview or it does not load, use Open original.</p>
+      <p className="live-note">{deployment.note} If the host prevents the preview or it does not load, the separate Open original link is available.</p>
     </> : <div className="live-unavailable">
       <span className="live-unavailable-icon" aria-hidden="true">{deployment?.mode==='external'?'↗':'○'}</span>
-      <div><strong>{deployment?.mode==='external'?'Live application available in a new tab':deployment?.mode==='unavailable'?'Deployment currently unavailable':'Live deployment URL not verified'}</strong>
+      <div><strong>{deployment?.mode==='external'?'Inline preview blocked by hosting policy':deployment?.mode==='unavailable'?'Deployment currently unavailable':'Live deployment URL not verified'}</strong>
       <p>{deployment?.note??'The source repository is public, but a working public hosting URL has not been established.'}</p></div>
     </div>}
-    <div className="live-source-row"><a href={github+'/'+project.id} target="_blank" rel="noreferrer">View project source <Arrow diagonal/></a>{deployment?.mode==='unavailable'&&<a href={deployment.url} target="_blank" rel="noreferrer">Check deployment <Arrow diagonal/></a>}</div>
+    <div className="live-source-row"><a href={github+'/'+project.id} target="_blank" rel="noreferrer">View source in new tab <Arrow diagonal/></a>{deployment?.mode==='unavailable'&&<a href={deployment.url} target="_blank" rel="noreferrer">Check deployment in new tab <Arrow diagonal/></a>}</div>
   </div>
 }
 
@@ -129,12 +129,6 @@ function ProjectShowcase({ category, setCategory, repoInfo, githubState, onRefre
       const rect=card.getBoundingClientRect()
       const bounds=track.getBoundingClientRect()
       track.scrollTo({left:track.scrollLeft+rect.left-bounds.left,behavior:'auto'})
-      const preview=panel.querySelector(".live-project")
-      const top=(preview??panel).getBoundingClientRect().top
-      if(top>window.innerHeight*.40) {
-        const desired=Math.max(95,window.innerHeight*.13)
-        window.scrollBy({top:top-desired,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
-      }
       updatePosition()
     })
     return ()=>cancelAnimationFrame(frame)
@@ -171,7 +165,7 @@ function ProjectShowcase({ category, setCategory, repoInfo, githubState, onRefre
       <div className="github-status"><span className={githubState==='live'?'status-dot':'status-dot muted'}/><span role="status">{githubState==='loading'?'Checking GitHub':githubState==='live'?'GitHub metadata available':'Curated project links'}</span><button type="button" aria-label="Refresh GitHub repository information" disabled={githubState==='loading'} onClick={onRefresh}>↻</button></div>
     </div>
     <div className="carousel-toolbar">
-      <p className="carousel-hint"><span aria-hidden="true">↔</span> Swipe cards or tap to open.</p>
+      <p className="carousel-hint"><span aria-hidden="true">↔</span> Swipe cards or tap for an inline preview.</p>
       <div className="carousel-nav"><span className="carousel-count" aria-live="polite">{position.first===position.last?position.first:position.first+'–'+position.last} of {visible.length}</span><button className="carousel-button" aria-label="Previous projects" type="button" onClick={()=>move(-1)} disabled={position.start}>←</button><button className="carousel-button" aria-label="Next projects" type="button" onClick={()=>move(1)} disabled={position.end}>→</button></div>
     </div>
     <div ref={trackRef} className={"project-track"+(opened?" has-open":"")} role="region" aria-label="Project showcase, scroll horizontally" tabIndex={0} onScroll={updatePosition} onKeyDown={onKey}>
@@ -187,9 +181,9 @@ function ProjectShowcase({ category, setCategory, repoInfo, githubState, onRefre
               <p className="tagline">{p.tagline}</p><p>{p.description}</p>
               <ul className="tags">{p.stack.map(s=><li key={s}>{s}</li>)}</ul>
               {repo?.pushed_at&&<small className="repo-meta">GitHub · {repo.language??'Source code'} · Updated {new Intl.DateTimeFormat('en-IN',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(repo.pushed_at))}</small>}
-              <div className="expand-indicator"><span>{isOpen?'Close project':'Explore project'}</span><span className="expand-icon" aria-hidden="true">{isOpen?'−':'+'}</span></div>
+              <div className="expand-indicator"><span>{isOpen?'Close preview':'Open inline preview'}</span><span className="expand-icon" aria-hidden="true">{isOpen?'−':'+'}</span></div>
             </div>
-            <button type="button" aria-label={(isOpen?'Close ':'Explore ')+p.title} aria-expanded={isOpen} aria-controls={'project-panel-'+p.id} className="card-hit-area" onClick={()=>toggleProject(p.id)}></button>
+            <button type="button" aria-label={(isOpen?'Close preview for ':'Open inline preview for ')+p.title} aria-expanded={isOpen} aria-controls={'project-panel-'+p.id} className="card-hit-area" onClick={()=>toggleProject(p.id)}></button>
           </div>
           <div id={'project-panel-'+p.id} className="project-panel" hidden={!isOpen}>
             {isOpen&&<div className="panel-content">
