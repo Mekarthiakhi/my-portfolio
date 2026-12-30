@@ -17,9 +17,10 @@ type Project = (typeof projects)[number]
 type Category = 'All' | Project['category']
 type RepoInfo = { name: string; language: string | null; pushed_at: string | null; stargazers_count: number }
 type GithubState = 'loading' | 'live' | 'fallback'
-type LiveDeployment = { url: string; mode: 'embed' | 'external' | 'unavailable'; note: string }
+type LiveDeployment = { url: string; mode: 'embed' | 'external' | 'unavailable' | 'demo'; note: string }
 const deployments: Partial<Record<Project['id'], LiveDeployment>> = {
-  autoJobApply: { url:'https://autojobapply-production-69da9ff5.up.railway.app', mode:'unavailable', note:'The Railway URL listed in the repository returned HTTP 404 when checked. The live server needs to be restored or replaced.' },
+  autoJobApply: { url:'/demos/autoapply/index.html', mode:'demo', note:'Interactive preview built from the app interface with sample data. No logins, real applications or external submissions. The original backend is currently unavailable.' },
+  'Chat-App': {url:'/demos/chat/index.html',mode:'demo',note:'Interactive preview of the messaging interface with sample contacts. Messages stay in this preview; it is not connected to the multi-user server.'},
   'DSA-practice-visual': { url:'https://dsa-practice-visual.vercel.app', mode:'embed', note:'The live deployed algorithm visualizer runs inside this card. No separate page is opened when you select a project.' },
   'loan-app': { url:'https://loan-app-chi-seven.vercel.app', mode:'embed', note:'Live deployed application. It may require sign-in; open the original app to access your account.' },
   LandingPage: { url:'https://landing-page-five-mu-47.vercel.app', mode:'embed', note:'Live deployed website. For external contact or navigation, open the original site.' },
@@ -68,18 +69,19 @@ function ProjectArt({ kind }: { kind: Project['kind'] }) {
 function LiveProjectPreview({ project, onClose }: { project: Project; onClose:()=>void }) {
   const deployment = deployments[project.id]
   const [frameLoaded, setFrameLoaded] = useState(false)
+  const isDemo = deployment?.mode === 'demo'
   return <div className="live-project">
     <div className="live-preview-header">
-      <div><span className="panel-overline">LIVE DEPLOYMENT</span><h4>{project.title}</h4></div>
-      <div className="live-header-actions">{deployment && deployment.mode!=='unavailable' && <a className="button secondary live-open" href={deployment.url} target="_blank" rel="noreferrer">Open original in new tab <Arrow diagonal/></a>}<button type="button" className="live-close" aria-label={"Close live preview for "+project.title} onClick={onClose}>×</button></div>
+      <div><span className="panel-overline">{isDemo ? "INTERACTIVE DEMO" : "LIVE DEPLOYMENT"}</span><h4>{project.title}</h4></div>
+      <div className="live-header-actions">{deployment && deployment.mode!=='unavailable' && !isDemo && <a className="button secondary live-open" href={deployment.url} target="_blank" rel="noreferrer">Open original in new tab <Arrow diagonal/></a>}<button type="button" className="live-close" aria-label={"Close live preview for "+project.title} onClick={onClose}>×</button></div>
     </div>
-    {deployment?.mode==='embed' ? <>
-      <div className="live-browser-bar"><span className="browser-lights" aria-hidden="true"><i/><i/><i/></span><span>{new URL(deployment.url).hostname}</span><span className="live-label">LIVE</span></div>
+    {(deployment?.mode==='embed'||deployment?.mode==='demo') ? <>
+      <div className="live-browser-bar"><span className="browser-lights" aria-hidden="true"><i/><i/><i/></span><span>{isDemo ? 'Sandbox · sample data' : new URL(deployment.url).hostname}</span><span className="live-label">{isDemo?'DEMO':'LIVE'}</span></div>
       <div className="live-frame-wrap">
-        {!frameLoaded&&<div className="live-loading" role="status">Opening live deployment…</div>}
-        <iframe title={project.title+' live deployed application'} src={deployment.url} loading="eager" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'" onLoad={()=>setFrameLoaded(true)}/>
+        {!frameLoaded&&<div className="live-loading" role="status">{isDemo?'Opening interactive demo…':'Opening live deployment…'}</div>}
+        <iframe title={project.title+(isDemo?' interactive demo':' live deployed application')} src={deployment.url} loading="eager" referrerPolicy="no-referrer" sandbox={isDemo?"allow-scripts":"allow-scripts allow-same-origin allow-forms"} allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'" onLoad={()=>setFrameLoaded(true)}/>
       </div>
-      <p className="live-note">{deployment.note} If the host prevents the preview or it does not load, the separate Open original link is available.</p>
+      <p className="live-note">{deployment.note}{!isDemo&&' If the host prevents the preview or it does not load, the separate Open original link is available.'}</p>
     </> : <div className="live-unavailable">
       <span className="live-unavailable-icon" aria-hidden="true">{deployment?.mode==='external'?'↗':'○'}</span>
       <div><strong>{deployment?.mode==='external'?'Inline preview blocked by hosting policy':deployment?.mode==='unavailable'?'Deployment currently unavailable':'Live deployment URL not verified'}</strong>
